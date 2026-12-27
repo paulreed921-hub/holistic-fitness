@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+  <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -134,7 +134,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
         <div>
           <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-            Version 3.5 • 10 Body Parts, Stationary PR1000 &amp; Cardio Finishers
+            Version 3.6 • Push/Pull System + Quick Move-Day
           </span>
           <h1 class="text-2xl sm:text-3xl font-bold text-stone-900 mt-3 tracking-tight">
             Holistic Fitness
@@ -467,6 +467,7 @@
             <label for="select-method" class="block text-xs font-semibold text-stone-600 mb-1.5">Training Method</label>
             <select id="select-method" class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 cursor-pointer">
               <option value="foundational">Foundational</option>
+              <option value="push-pull">Push / Pull</option>
               <option value="gvt">German Volume (GVT)</option>
               <option value="pre-exhaust">Pre-Exhaust</option>
               <option value="supersets">Supersets</option>
@@ -695,6 +696,19 @@
             </div>
           </div>
 
+          <!-- Push / Pull Mode Filter (only visible when Push / Pull is active) -->
+          <div id="pp-mode-bar" class="hidden mb-4 p-3 rounded-xl bg-stone-50 border border-stone-200/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-semibold text-stone-700">Push / Pull Layout (choose Alternating Sequence or Dedicated Split Days)</span>
+              <span class="text-[11px] font-semibold text-emerald-700">Straight sets • 60–75s rest</span>
+            </div>
+            <div id="pp-mode-buttons" class="flex flex-wrap gap-1.5">
+              <button type="button" data-pp-mode="alternating" class="pp-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Alternating Push–Pull</button>
+              <button type="button" data-pp-mode="push" class="pp-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Push Day (Chest, Delts, Tri, Quads, Calves)</button>
+              <button type="button" data-pp-mode="pull" class="pp-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Pull Day (Back, Traps, Bi, Hams, Core)</button>
+            </div>
+          </div>
+
           <div id="exercise-list" class="space-y-3"></div>
 
           <div class="mt-6 pt-5 border-t border-stone-100 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-2.5">
@@ -712,6 +726,13 @@
                 class="hidden px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold hover:bg-amber-700 transition cursor-pointer"
               >
                 Schedule 3-Day Split (Mon/Tue/Fri)
+              </button>
+              <button
+                id="save-pp-split-btn"
+                type="button"
+                class="hidden px-4 py-2.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-semibold hover:bg-amber-700 transition cursor-pointer"
+              >
+                Schedule Push / Pull Split (Mon/Wed)
               </button>
               <button
                 id="save-auto-schedule-btn"
@@ -1655,6 +1676,7 @@
         pujaSelectedDate: getTodayISO(),
         builderMode: 'custom', // 'custom' | 'auto'
         gvtDay: 'all',         // 'all' | 'day1' | 'day2' | 'day3'
+        ppMode: 'alternating', // 'alternating' | 'push' | 'pull'
         muscleFilter: 'all',
         catalogSearch: '',
         // Daily Check-In
@@ -1871,6 +1893,9 @@
     const customCoverageChipsEl = document.getElementById('custom-coverage-chips');
     const gvtDayBarEl = document.getElementById('gvt-day-bar');
     const gvtDayBtns = document.querySelectorAll('.gvt-day-btn');
+    const ppModeBarEl = document.getElementById('pp-mode-bar');
+    const ppModeBtns = document.querySelectorAll('.pp-mode-btn');
+    const savePpSplitBtn = document.getElementById('save-pp-split-btn');
     const loadAutoIntoCustomBtn = document.getElementById('load-auto-into-custom-btn');
     const clearCustomBtn = document.getElementById('clear-custom-btn');
     const customRoutineListEl = document.getElementById('custom-routine-list');
@@ -2188,6 +2213,53 @@
         exercises = state.gvtDay === 'all'
           ? allGvtExercises
           : allGvtExercises.filter((ex) => ex.day === state.gvtDay);
+      } else if (method === 'push-pull') {
+        const ppSets = level === 'beginner' ? 3 : (level === 'intermediate' ? 3 : 4);
+        const ppReps = '8–12';
+        const ppRest = (level === 'beginner' ? 75 : 65) + ageInfo.restBonus;
+        const mode = state.ppMode || 'alternating';
+
+        const pushList = [
+          { id: 'pp-push-chest', badge: 'Push • Chest', sets: ppSets, reps: ppReps, ...pickByMuscle(eqKeys, 'chest', 'pp-push-chest', level, 0), prescription: `${ppSets} sets × ${ppReps} reps • Rest ${ppRest}s (straight sets)` },
+          { id: 'pp-push-delts', badge: 'Push • Deltoids', sets: ppSets, reps: ppReps, ...pickByMuscle(eqKeys, 'deltoids', 'pp-push-delts', level, 1), prescription: `${ppSets} sets × ${ppReps} reps • Stop shy of pinch • Rest ${ppRest}s` },
+          { id: 'pp-push-tri', badge: 'Push • Triceps', sets: ppSets, reps: '10–12', ...pickByMuscle(eqKeys, 'triceps', 'pp-push-tri', level, 2), prescription: `${ppSets} sets × 10–12 reps • Rest 60s` },
+          { id: 'pp-push-quads', badge: 'Push • Quads', sets: ppSets, reps: '10–12', ...pickByMuscle(eqKeys, 'quads', 'pp-push-quads', level, 0), prescription: `${ppSets} sets × 10–12 reps • Rest ${ppRest}s` },
+          { id: 'pp-push-calves', badge: 'Push • Calves', sets: 3, reps: '15–20', ...pickByMuscle(eqKeys, 'calves', 'pp-push-calves', level, 1), prescription: `3 sets × 15–20 reps • 1-sec pause • Rest 45s` }
+        ];
+
+        const pullList = [
+          { id: 'pp-pull-back', badge: 'Pull • Upper Back', sets: ppSets, reps: ppReps, ...pickByMuscle(eqKeys, 'upperBack', 'pp-pull-back', level, 1), prescription: `${ppSets} sets × ${ppReps} reps • Clean scapular retraction • Rest ${ppRest}s` },
+          { id: 'pp-pull-traps', badge: 'Pull • Traps', sets: 3, reps: '12–15', ...pickByMuscle(eqKeys, 'traps', 'pp-pull-traps', level, 2), prescription: `3 sets × 12–15 reps • 2-sec squeeze • Rest 60s` },
+          { id: 'pp-pull-bi', badge: 'Pull • Biceps', sets: ppSets, reps: '10–12', ...pickByMuscle(eqKeys, 'biceps', 'pp-pull-bi', level, 0), prescription: `${ppSets} sets × 10–12 reps • Rest 60s` },
+          { id: 'pp-pull-hams', badge: 'Pull • Hamstrings', sets: ppSets, reps: '10–12', ...pickByMuscle(eqKeys, 'hamstrings', 'pp-pull-hams', level, 1), prescription: `${ppSets} sets × 10–12 reps • Rest ${ppRest}s` },
+          { id: 'pp-pull-core', badge: 'Pull • Core', sets: 3, reps: '12–15', ...pickByMuscle(eqKeys, 'core', 'pp-pull-core', level, 2), prescription: `3 sets × 12–15 reps • Rest 45s` }
+        ];
+
+        if (mode === 'push') {
+          methodTitle = `${eqLabel} • Push Day (Push / Pull)`;
+          methodDesc = 'Dedicated Push Day targeting Chest, Front/Side Deltoids, Triceps, Quads, and Calves with straight sets and full 60–75s recovery—keep shoulders packed and stop shy of any upper-trap pinching.';
+          duration = '35–42 min';
+          exercises = pushList;
+        } else if (mode === 'pull') {
+          methodTitle = `${eqLabel} • Pull Day (Push / Pull)`;
+          methodDesc = 'Dedicated Pull Day targeting Upper Back, Traps, Biceps, Hamstrings, and Core—lead every pull with clean scapular retraction and smooth Power Rod control.';
+          duration = '35–42 min';
+          exercises = pullList;
+        } else {
+          methodTitle = `${eqLabel} • Alternating Push / Pull`;
+          methodDesc = 'Sequences a Push movement followed by a Pull movement using straight sets (full 60–75s rest, no rushed superset fatigue)—ideal for moving smoothly between your XTL and PR1000 inside 45 minutes.';
+          duration = '38–45 min';
+          exercises = [
+            pushList[0], // Chest
+            pullList[0], // Upper Back
+            pushList[3], // Quads
+            pullList[3], // Hamstrings
+            pushList[1], // Deltoids
+            pullList[2], // Biceps
+            pushList[2], // Triceps
+            pullList[4]  // Core
+          ];
+        }
       } else if (method === 'pre-exhaust') {
         const sets = level === 'beginner' ? 2 : (level === 'intermediate' ? 3 : 4);
         methodTitle = `${eqLabel} • Pre-Exhaust Training`;
@@ -2747,9 +2819,15 @@
     function getExerciseCoaching(ex) {
       const pattern = getMovementPattern(ex);
       const isBowflex = ex.eq === 'pr1000' || ex.eq === 'xtl';
-      const eqTip = isBowflex
+      const baseTip = isBowflex
         ? 'BowFlex Power Rods build progressive tension at the end of the rep—avoid jerking at the start and control the rods all the way back.'
         : 'Keep tension smooth from start to finish and stop 1–2 reps before form breaks down.';
+      const ppCue = (ex.muscle === 'upperBack' || ex.muscle === 'traps' || ex.muscle === 'biceps')
+        ? ' Push/Pull cue: keep scapular retraction clean on every pull.'
+        : ((ex.muscle === 'chest' || ex.muscle === 'deltoids' || ex.muscle === 'triceps')
+            ? ' Push/Pull cue: stop shy of shoulder or upper-trap pinching.'
+            : '');
+      const eqTip = baseTip + ppCue;
 
       const templates = {
         chestPress: {
@@ -2978,7 +3056,8 @@
 
       // Filter catalog
       const filtered = EXERCISE_CATALOG.filter((ex) => {
-        if (!eqKeys.includes(ex.eq)) return false;
+        const allowBodyweightCardio = state.muscleFilter === 'cardio' && ex.muscle === 'cardio' && ex.eq === 'calisthenics';
+        if (!eqKeys.includes(ex.eq) && !allowBodyweightCardio) return false;
         if (state.muscleFilter !== 'all' && ex.muscle !== state.muscleFilter) return false;
         if (query) {
           const displayName = getExerciseDisplayName(ex, state.level).toLowerCase();
@@ -3357,10 +3436,30 @@
         daysPrefix.textContent = 'Days:';
         daysRow.appendChild(daysPrefix);
 
-        assignedDays.forEach((d) => {
-          const pill = document.createElement('span');
-          pill.className = 'text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800';
+        WEEK_DAYS.forEach((d) => {
+          const isAssigned = assignedDays.includes(d);
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.title = isAssigned ? `Tap to remove ${d}` : `Tap to move/add ${d}`;
+          pill.className = isAssigned
+            ? 'text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer'
+            : 'text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-white border border-stone-200 text-stone-400 hover:text-stone-700 hover:border-stone-300 transition cursor-pointer';
           pill.textContent = d;
+          pill.addEventListener('click', () => {
+            const cur = sched.assignedDays || sched.days || [];
+            if (cur.includes(d)) {
+              if (cur.length === 1) {
+                showToast('Tap a new day first before removing the last day.');
+                return;
+              }
+              sched.assignedDays = cur.filter((x) => x !== d);
+            } else {
+              sched.assignedDays = WEEK_DAYS.filter((x) => x === d || cur.includes(x));
+            }
+            saveState();
+            renderScheduleCard();
+            showToast(`Updated days for "${sched.name}": ${sched.assignedDays.join(', ')}`);
+          });
           daysRow.appendChild(pill);
         });
 
@@ -3369,7 +3468,16 @@
         rangeText.textContent = `${formatShortDate(startDate)} → ${formatShortDate(progress.endDateISO)}`;
         daysRow.appendChild(rangeText);
 
-        left.appendChild(title);
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex flex-wrap items-center gap-2';
+        titleRow.appendChild(title);
+        if ((sched.methodLabel || '').toLowerCase().includes('push / pull') || (sched.name || '').toLowerCase().includes('push / pull')) {
+          const ppBadge = document.createElement('span');
+          ppBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200';
+          ppBadge.textContent = 'Push / Pull';
+          titleRow.appendChild(ppBadge);
+        }
+        left.appendChild(titleRow);
         left.appendChild(sub);
         left.appendChild(daysRow);
 
@@ -3855,8 +3963,19 @@
 
     function renderAutoRoutine() {
       const isGvt = state.method === 'gvt';
+      const isPp = state.method === 'push-pull';
       gvtDayBarEl.classList.toggle('hidden', !isGvt);
       saveGvtSplitBtn.classList.toggle('hidden', !isGvt);
+      ppModeBarEl.classList.toggle('hidden', !isPp);
+      savePpSplitBtn.classList.toggle('hidden', !isPp);
+      if (isPp) {
+        ppModeBtns.forEach((btn) => {
+          const active = btn.dataset.ppMode === (state.ppMode || 'alternating');
+          btn.className = active
+            ? 'pp-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-stone-900 text-white'
+            : 'pp-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white border border-stone-200 text-stone-600 hover:bg-stone-100';
+        });
+      }
       if (isGvt) {
         gvtDayBtns.forEach((btn) => {
           const active = btn.dataset.gvtDay === state.gvtDay;
@@ -4248,6 +4367,61 @@
       });
     });
 
+    ppModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.ppMode = btn.dataset.ppMode;
+        saveState();
+        renderAutoRoutine();
+      });
+    });
+
+    savePpSplitBtn.addEventListener('click', () => {
+      const prevMode = state.ppMode;
+      const eqLabel = getEquipmentComboLabel(getActiveEquipmentKeys());
+      const durationWeeks = Math.max(3, Math.min(6, parseInt(scheduleWeeksInput.value, 10) || 4));
+      const deloadType = scheduleDeloadSelect.value || 'calisthenics';
+      const startDate = scheduleStartInput.value || state.scheduleStartDate || getTodayISO();
+      const deloadTag = deloadType === 'calisthenics' ? ' + Calisthenics Deload' : (deloadType === 'standard' ? ' + Light Deload' : '');
+
+      const splitDefs = [
+        { mode: 'push', day: 'Mon', title: 'Push / Pull — Push Day (Chest, Delts, Tri, Quads, Calves)' },
+        { mode: 'pull', day: 'Wed', title: 'Push / Pull — Pull Day (Back, Traps, Bi, Hams, Core)' }
+      ];
+
+      splitDefs.reverse().forEach((def, idx) => {
+        state.ppMode = def.mode;
+        const built = buildRoutine();
+        const dayExercises = deepClone(built.exercises).map((ex) => ({
+          exerciseId: ex.exerciseId,
+          name: ex.name,
+          eq: ex.eqKey,
+          muscle: ex.muscle,
+          setup: ex.setup,
+          sets: ex.sets || 3,
+          reps: ex.reps || '8–12',
+          load: ex.eqKey === 'calisthenics' ? 'Bodyweight' : 'Power Rods'
+        }));
+        state.scheduledRoutines.unshift({
+          id: 'sched-pp-' + Date.now() + '-' + idx,
+          name: def.title,
+          startDate,
+          assignedDays: [def.day],
+          durationWeeks,
+          deloadType,
+          equipmentLabel: eqLabel,
+          methodLabel: `Push / Pull • ${durationWeeks} Wks${deloadTag}`,
+          exercises: dayExercises
+        });
+      });
+
+      state.ppMode = prevMode;
+      state.scheduleDayFilter = 'all';
+      state.activeTab = 'schedule';
+      saveState();
+      render();
+      showToast(`Scheduled Push / Pull Split (Mon/Wed • ${durationWeeks} wks${deloadTag})!`);
+    });
+
     loadAutoIntoCustomBtn.addEventListener('click', loadAutoIntoCustom);
     customizeAutoBtn.addEventListener('click', loadAutoIntoCustom);
 
@@ -4622,7 +4796,7 @@
       try {
         const payload = {
           app: 'Holistic Fitness',
-          version: '3.5',
+          version: '3.6',
           exportedAt: new Date().toISOString(),
           data: deepClone(state)
         };
