@@ -1,4 +1,4 @@
-  <!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -133,9 +133,19 @@
     <header class="bg-white rounded-3xl shadow-sm border border-stone-200/80 p-6 sm:p-7 mb-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
         <div>
-          <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-            Version 3.6 • Push/Pull System + Quick Move-Day
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+              Version 3.7 • Automatic Cloud Sync
+            </span>
+            <button
+              id="cloud-status-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition cursor-pointer"
+            >
+              <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-stone-400"></span>
+              <span id="cloud-status-label">Cloud Sync: Set Up</span>
+            </button>
+          </div>
           <h1 class="text-2xl sm:text-3xl font-bold text-stone-900 mt-3 tracking-tight">
             Holistic Fitness
           </h1>
@@ -1351,6 +1361,95 @@
 
   </div>
 
+  <!-- Cloud Sync Setup Modal (Google Sheets + Apps Script) -->
+  <div
+    id="cloud-sync-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cloud-modal-title"
+    class="hidden fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-3xl shadow-xl border border-stone-200 max-w-md w-full p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-stone-100">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
+            Multi-Device Sync
+          </span>
+          <h3 id="cloud-modal-title" class="text-lg font-bold text-stone-900 mt-1.5">Google Sheets Cloud Sync</h3>
+        </div>
+        <button
+          id="cloud-modal-close"
+          type="button"
+          aria-label="Close cloud sync settings"
+          class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold text-lg flex items-center justify-center flex-shrink-0 cursor-pointer"
+        >
+          ×
+        </button>
+      </div>
+
+      <p class="text-xs text-stone-500 mt-3 leading-relaxed">
+        Paste your Google Apps Script Web App link and personal passcode once on each device (computer, phone, tablet). Your credentials stay private on your device and are never stored in GitHub.
+      </p>
+
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="cloud-url-input" class="block text-xs font-semibold text-stone-700 mb-1">Web App Link (ends in /exec)</label>
+          <input
+            id="cloud-url-input"
+            type="url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs sm:text-sm text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+          />
+        </div>
+        <div>
+          <label for="cloud-pin-input" class="block text-xs font-semibold text-stone-700 mb-1">Personal Passcode (PIN)</label>
+          <input
+            id="cloud-pin-input"
+            type="password"
+            inputmode="numeric"
+            placeholder="Enter the passcode you set in Apps Script"
+            class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs sm:text-sm text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+          />
+        </div>
+      </div>
+
+      <p id="cloud-modal-feedback" class="text-xs font-medium text-stone-500 mt-3 min-h-[1rem]"></p>
+
+      <div class="mt-4 flex flex-col gap-2">
+        <button
+          id="cloud-connect-btn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition cursor-pointer"
+        >
+          Save &amp; Sync Now
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="cloud-pull-btn"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold transition cursor-pointer"
+          >
+            Pull from Cloud
+          </button>
+          <button
+            id="cloud-push-btn"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold transition cursor-pointer"
+          >
+            Push This Device
+          </button>
+        </div>
+        <button
+          id="cloud-disconnect-btn"
+          type="button"
+          class="w-full py-1.5 text-xs font-semibold text-stone-400 hover:text-rose-600 transition cursor-pointer"
+        >
+          Disconnect Cloud Sync on This Device
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Exercise "How to Perform" Modal -->
   <div
     id="exercise-guide-modal"
@@ -1602,6 +1701,7 @@
     // =========================================================================
     // Permanent stable storage key so future app updates keep all your saved data
     const STORAGE_KEY = 'holistic_fitness_data_v1';
+    const CLOUD_CFG_KEY = 'holistic_fitness_cloud_cfg_v1';
     const LEGACY_KEYS = ['holistic_fitness_state_v33', 'holistic_fitness_state_v29', 'holistic_fitness_state_v28'];
 
     // Deep-copy helper so Builder & Schedule Card never share mutable references
@@ -1671,6 +1771,7 @@
 
     function getDefaultState() {
       return {
+        lastModified: 0,
         activeTab: 'schedule',
         editingScheduleId: null,
         pujaSelectedDate: getTodayISO(),
@@ -1818,11 +1919,19 @@
       }
     }
 
-    function saveState() {
+    let cloudPushTimer = null;
+
+    function saveState(skipCloudPush) {
+      if (!skipCloudPush) {
+        state.lastModified = Date.now();
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (err) {
         // Ignore storage errors in restricted environments
+      }
+      if (!skipCloudPush) {
+        scheduleCloudPush();
       }
     }
 
@@ -2006,6 +2115,18 @@
     const importBackupBtn = document.getElementById('import-backup-btn');
     const importBackupFileInput = document.getElementById('import-backup-file');
     const resetBtn = document.getElementById('reset-btn');
+    const cloudStatusBtn = document.getElementById('cloud-status-btn');
+    const cloudStatusDot = document.getElementById('cloud-status-dot');
+    const cloudStatusLabel = document.getElementById('cloud-status-label');
+    const cloudSyncModalEl = document.getElementById('cloud-sync-modal');
+    const cloudModalCloseBtn = document.getElementById('cloud-modal-close');
+    const cloudUrlInput = document.getElementById('cloud-url-input');
+    const cloudPinInput = document.getElementById('cloud-pin-input');
+    const cloudModalFeedbackEl = document.getElementById('cloud-modal-feedback');
+    const cloudConnectBtn = document.getElementById('cloud-connect-btn');
+    const cloudPullBtn = document.getElementById('cloud-pull-btn');
+    const cloudPushBtn = document.getElementById('cloud-push-btn');
+    const cloudDisconnectBtn = document.getElementById('cloud-disconnect-btn');
     const guideModalEl = document.getElementById('exercise-guide-modal');
     const guideModalCloseBtn = document.getElementById('guide-modal-close');
     const guideModalTagsEl = document.getElementById('guide-modal-tags');
@@ -4796,7 +4917,7 @@
       try {
         const payload = {
           app: 'Holistic Fitness',
-          version: '3.6',
+          version: '3.7',
           exportedAt: new Date().toISOString(),
           data: deepClone(state)
         };
@@ -5235,8 +5356,238 @@
 
     updateRestTimerUI();
 
-    // Initial render
+    // =========================================================================
+    // 9. AUTOMATIC GOOGLE SHEETS CLOUD SYNC ENGINE
+    // =========================================================================
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        if (!raw) return { url: '', pin: '' };
+        const parsed = JSON.parse(raw);
+        return { url: String(parsed.url || '').trim(), pin: String(parsed.pin || '').trim() };
+      } catch (err) {
+        return { url: '', pin: '' };
+      }
+    }
+
+    function saveCloudConfig(cfg) {
+      try {
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+      } catch (err) {
+        // Ignore storage errors
+      }
+    }
+
+    let cloudCfg = loadCloudConfig();
+    let isCloudBusy = false;
+
+    function setCloudStatus(mode, text) {
+      cloudStatusLabel.textContent = text;
+      if (mode === 'synced') {
+        cloudStatusBtn.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition cursor-pointer';
+        cloudStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else if (mode === 'syncing') {
+        cloudStatusBtn.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 transition cursor-pointer';
+        cloudStatusDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+      } else if (mode === 'error') {
+        cloudStatusBtn.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 transition cursor-pointer';
+        cloudStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      } else {
+        cloudStatusBtn.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition cursor-pointer';
+        cloudStatusDot.className = 'w-2 h-2 rounded-full bg-stone-400';
+      }
+    }
+
+    function applyIncomingState(incoming, updatedAt) {
+      const defaults = getDefaultState();
+      const merged = {
+        ...defaults,
+        ...incoming,
+        lastModified: Number(updatedAt) || Number(incoming.lastModified) || Date.now(),
+        puja: {
+          ...defaults.puja,
+          ...(incoming.puja || {}),
+          pranayama: {
+            ...defaults.puja.pranayama,
+            ...((incoming.puja && incoming.puja.pranayama) || {})
+          }
+        }
+      };
+      // Preserve current active tab so background sync doesn't jolt the screen
+      const keepTab = state.activeTab;
+      Object.keys(merged).forEach((k) => { state[k] = merged[k]; });
+      state.activeTab = keepTab;
+      saveState(true);
+      render();
+    }
+
+    async function pushToCloud(silent) {
+      if (!cloudCfg.url || !cloudCfg.pin || isCloudBusy) return false;
+      isCloudBusy = true;
+      setCloudStatus('syncing', 'Syncing…');
+      try {
+        const res = await fetch(cloudCfg.url, {
+          method: 'POST',
+          body: JSON.stringify({
+            pin: cloudCfg.pin,
+            updatedAt: state.lastModified || Date.now(),
+            state: deepClone(state)
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || 'Cloud rejected update');
+        }
+        state.lastModified = Number(data.updatedAt) || state.lastModified;
+        saveState(true);
+        setCloudStatus('synced', 'Cloud Synced ✓');
+        cloudModalFeedbackEl.textContent = 'Synced to Google Sheets at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.';
+        if (!silent) showToast('Saved to Google Sheets Cloud!');
+        return true;
+      } catch (err) {
+        setCloudStatus('error', 'Sync Offline');
+        cloudModalFeedbackEl.textContent = 'Could not reach Google Sheets (' + (err.message || 'check link & passcode') + '). Local data is safe.';
+        if (!silent) showToast('Cloud sync failed — local data is still saved.');
+        return false;
+      } finally {
+        isCloudBusy = false;
+      }
+    }
+
+    async function pullFromCloud(forceOverwrite, silent) {
+      if (!cloudCfg.url || !cloudCfg.pin || isCloudBusy) return false;
+      isCloudBusy = true;
+      setCloudStatus('syncing', 'Checking Cloud…');
+      try {
+        const sep = cloudCfg.url.includes('?') ? '&' : '?';
+        const res = await fetch(`${cloudCfg.url}${sep}pin=${encodeURIComponent(cloudCfg.pin)}`);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || 'Invalid passcode or link');
+        }
+        const cloudTime = Number(data.updatedAt) || 0;
+        const localTime = Number(state.lastModified) || 0;
+
+        if (data.state && (forceOverwrite || cloudTime > localTime)) {
+          applyIncomingState(data.state, cloudTime);
+          setCloudStatus('synced', 'Cloud Synced ✓');
+          cloudModalFeedbackEl.textContent = 'Pulled latest data from Google Sheets.';
+          if (!silent) showToast('Synced latest updates from Cloud!');
+          return true;
+        }
+        // If cloud is empty or older than local, push local up
+        isCloudBusy = false;
+        if (!data.state || localTime > cloudTime) {
+          return await pushToCloud(silent);
+        }
+        setCloudStatus('synced', 'Cloud Synced ✓');
+        cloudModalFeedbackEl.textContent = 'Already up to date with Google Sheets.';
+        if (!silent) showToast('Already up to date!');
+        return true;
+      } catch (err) {
+        setCloudStatus('error', 'Sync Offline');
+        cloudModalFeedbackEl.textContent = 'Sync check failed (' + (err.message || 'check link & passcode') + ').';
+        if (!silent) showToast('Could not pull from Cloud — check link & passcode.');
+        return false;
+      } finally {
+        isCloudBusy = false;
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!cloudCfg.url || !cloudCfg.pin) return;
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      setCloudStatus('syncing', 'Saving…');
+      cloudPushTimer = setTimeout(() => {
+        pushToCloud(true);
+      }, 1200);
+    }
+
+    function openCloudModal() {
+      cloudUrlInput.value = cloudCfg.url || '';
+      cloudPinInput.value = cloudCfg.pin || '';
+      cloudModalFeedbackEl.textContent = cloudCfg.url
+        ? 'Connected on this device. Use Sync Now, Pull, or Push anytime.'
+        : 'Not connected yet on this device.';
+      cloudSyncModalEl.classList.remove('hidden');
+    }
+
+    function closeCloudModal() {
+      cloudSyncModalEl.classList.add('hidden');
+    }
+
+    cloudStatusBtn.addEventListener('click', openCloudModal);
+    cloudModalCloseBtn.addEventListener('click', closeCloudModal);
+    cloudSyncModalEl.addEventListener('click', (e) => {
+      if (e.target === cloudSyncModalEl) closeCloudModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !cloudSyncModalEl.classList.contains('hidden')) {
+        closeCloudModal();
+      }
+    });
+
+    cloudConnectBtn.addEventListener('click', async () => {
+      const url = cloudUrlInput.value.trim();
+      const pin = cloudPinInput.value.trim();
+      if (!url.startsWith('https://')) {
+        cloudModalFeedbackEl.textContent = 'Please paste the full https:// Web App link ending in /exec.';
+        return;
+      }
+      if (!pin) {
+        cloudModalFeedbackEl.textContent = 'Please enter your personal passcode (PIN).';
+        return;
+      }
+      cloudCfg = { url, pin };
+      saveCloudConfig(cloudCfg);
+      const ok = await pullFromCloud(false, false);
+      if (ok) closeCloudModal();
+    });
+
+    cloudPullBtn.addEventListener('click', async () => {
+      if (!cloudCfg.url || !cloudCfg.pin) {
+        cloudModalFeedbackEl.textContent = 'Enter your link and passcode, then click Save & Sync Now first.';
+        return;
+      }
+      const ok = await pullFromCloud(true, false);
+      if (ok) closeCloudModal();
+    });
+
+    cloudPushBtn.addEventListener('click', async () => {
+      if (!cloudCfg.url || !cloudCfg.pin) {
+        cloudModalFeedbackEl.textContent = 'Enter your link and passcode, then click Save & Sync Now first.';
+        return;
+      }
+      state.lastModified = Date.now();
+      saveState(true);
+      const ok = await pushToCloud(false);
+      if (ok) closeCloudModal();
+    });
+
+    cloudDisconnectBtn.addEventListener('click', () => {
+      cloudCfg = { url: '', pin: '' };
+      saveCloudConfig(cloudCfg);
+      cloudUrlInput.value = '';
+      cloudPinInput.value = '';
+      setCloudStatus('off', 'Cloud Sync: Set Up');
+      cloudModalFeedbackEl.textContent = 'Disconnected on this device. Local data kept.';
+      showToast('Cloud Sync disconnected on this device.');
+    });
+
+    // Auto-check cloud whenever you return to the app tab on your phone/computer
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && cloudCfg.url && cloudCfg.pin) {
+        pullFromCloud(false, true);
+      }
+    });
+
+    // Initial render + initial cloud check
     render();
+    if (cloudCfg.url && cloudCfg.pin) {
+      pullFromCloud(false, true);
+    } else {
+      setCloudStatus('off', 'Cloud Sync: Set Up');
+    }
   </script>
 </body>
 </html>
