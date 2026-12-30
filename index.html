@@ -135,7 +135,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-              Version 3.8 • Cloud Sync & Schedule Check-Offs
+              Version 3.9 • Drag-to-Reorder Schedule
             </span>
             <button
               id="cloud-status-btn"
@@ -3636,20 +3636,106 @@
         top.appendChild(left);
         top.appendChild(weekBox);
 
-        // Interactive Check-Off Exercise List
+        // Interactive Check-Off & Spotify-Style Drag-to-Reorder Exercise List
         if (!Array.isArray(sched.doneIndices)) sched.doneIndices = [];
         const doneCount = sched.exercises.filter((_, idx) => sched.doneIndices.includes(idx)).length;
+
+        const moveSchedExercise = (fromIdx, toIdx) => {
+          if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= sched.exercises.length || toIdx >= sched.exercises.length) return;
+          // Keep check-marks attached to the exercise being moved
+          const doneFlags = sched.exercises.map((_, idx) => sched.doneIndices.includes(idx));
+          const [movedEx] = sched.exercises.splice(fromIdx, 1);
+          const [movedDone] = doneFlags.splice(fromIdx, 1);
+          sched.exercises.splice(toIdx, 0, movedEx);
+          doneFlags.splice(toIdx, 0, movedDone);
+          sched.doneIndices = doneFlags.reduce((acc, val, idx) => (val ? acc.concat(idx) : acc), []);
+          saveState();
+          renderScheduleCard();
+        };
 
         const exList = document.createElement('div');
         exList.className = 'mt-3 divide-y divide-stone-200/70 bg-white rounded-xl border border-stone-200/80 overflow-hidden';
 
+        let dragFromIdx = null;
+        let touchDragIdx = null;
+        let touchTargetIdx = null;
+
         sched.exercises.forEach((ex, i) => {
           const isChecked = sched.doneIndices.includes(i);
           const row = document.createElement('div');
-          row.className = `px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs transition ${isChecked ? 'bg-emerald-50/70' : ''}`;
+          row.dataset.exIdx = String(i);
+          row.draggable = true;
+          row.className = `px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs transition select-none ${isChecked ? 'bg-emerald-50/70' : ''}`;
+
+          // Desktop HTML5 drag-and-drop
+          row.addEventListener('dragstart', (e) => {
+            dragFromIdx = i;
+            row.classList.add('opacity-50', 'bg-stone-100');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(i));
+            }
+          });
+          row.addEventListener('dragend', () => {
+            dragFromIdx = null;
+            exList.querySelectorAll('[data-ex-idx]').forEach((el) => {
+              el.classList.remove('opacity-50', 'bg-stone-100', 'border-t-2', 'border-emerald-500');
+            });
+          });
+          row.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (dragFromIdx === null || dragFromIdx === i) return;
+            exList.querySelectorAll('[data-ex-idx]').forEach((el) => el.classList.remove('border-t-2', 'border-emerald-500'));
+            row.classList.add('border-t-2', 'border-emerald-500');
+          });
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (dragFromIdx === null || dragFromIdx === i) return;
+            moveSchedExercise(dragFromIdx, i);
+          });
 
           const exLeft = document.createElement('div');
           exLeft.className = 'flex items-center flex-wrap gap-1.5';
+
+          // Spotify-style drag handle (works with touch press-and-slide on phone/tablet)
+          const dragHandle = document.createElement('span');
+          dragHandle.textContent = '⋮⋮';
+          dragHandle.title = 'Drag to reorder';
+          dragHandle.setAttribute('aria-label', `Drag to reorder ${ex.name}`);
+          dragHandle.className = 'text-stone-400 hover:text-stone-700 font-bold text-sm leading-none px-1 py-0.5 cursor-grab active:cursor-grabbing touch-none shrink-0';
+
+          dragHandle.addEventListener('touchstart', () => {
+            touchDragIdx = i;
+            touchTargetIdx = i;
+            row.classList.add('opacity-60', 'bg-stone-100');
+          }, { passive: true });
+          dragHandle.addEventListener('touchmove', (e) => {
+            if (touchDragIdx === null) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const el = document.elementFromPoint(touch.clientX, touch.clientY);
+            const targetRow = el ? el.closest('[data-ex-idx]') : null;
+            exList.querySelectorAll('[data-ex-idx]').forEach((rEl) => rEl.classList.remove('border-t-2', 'border-emerald-500'));
+            if (targetRow && exList.contains(targetRow)) {
+              const tIdx = parseInt(targetRow.dataset.exIdx, 10);
+              if (!isNaN(tIdx) && tIdx !== touchDragIdx) {
+                touchTargetIdx = tIdx;
+                targetRow.classList.add('border-t-2', 'border-emerald-500');
+              } else {
+                touchTargetIdx = touchDragIdx;
+              }
+            }
+          }, { passive: false });
+          dragHandle.addEventListener('touchend', () => {
+            if (touchDragIdx !== null && touchTargetIdx !== null && touchDragIdx !== touchTargetIdx) {
+              moveSchedExercise(touchDragIdx, touchTargetIdx);
+            } else {
+              row.classList.remove('opacity-60', 'bg-stone-100');
+              exList.querySelectorAll('[data-ex-idx]').forEach((rEl) => rEl.classList.remove('border-t-2', 'border-emerald-500'));
+            }
+            touchDragIdx = null;
+            touchTargetIdx = null;
+          });
 
           const cb = document.createElement('input');
           cb.type = 'checkbox';
@@ -3683,6 +3769,7 @@
           eTag.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded ${EQ_TAG_COLORS[ex.eq] || 'bg-stone-100 text-stone-700'}`;
           eTag.textContent = EQUIPMENT_SHORT[ex.eq] || ex.eq;
 
+          exLeft.appendChild(dragHandle);
           exLeft.appendChild(cb);
           exLeft.appendChild(num);
           exLeft.appendChild(exName);
@@ -3690,11 +3777,33 @@
           exLeft.appendChild(eTag);
 
           const exRight = document.createElement('span');
-          exRight.className = 'font-semibold text-stone-700 pl-6 sm:pl-0 whitespace-nowrap';
+          exRight.className = 'font-semibold text-stone-700 whitespace-nowrap';
           exRight.textContent = `${ex.sets} × ${ex.reps}${ex.load ? ` • ${ex.load}` : ''}`;
 
+          const moveBtns = document.createElement('div');
+          moveBtns.className = 'flex items-center gap-0.5';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.textContent = '↑';
+          upBtn.title = 'Move up';
+          upBtn.disabled = i === 0;
+          upBtn.className = `w-6 h-6 rounded border text-[11px] font-bold flex items-center justify-center transition ${i === 0 ? 'border-stone-100 text-stone-300 cursor-not-allowed' : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100 cursor-pointer'}`;
+          upBtn.addEventListener('click', () => moveSchedExercise(i, i - 1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.textContent = '↓';
+          downBtn.title = 'Move down';
+          downBtn.disabled = i === sched.exercises.length - 1;
+          downBtn.className = `w-6 h-6 rounded border text-[11px] font-bold flex items-center justify-center transition ${i === sched.exercises.length - 1 ? 'border-stone-100 text-stone-300 cursor-not-allowed' : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100 cursor-pointer'}`;
+          downBtn.addEventListener('click', () => moveSchedExercise(i, i + 1));
+
+          moveBtns.appendChild(upBtn);
+          moveBtns.appendChild(downBtn);
+
           const exRightWrap = document.createElement('div');
-          exRightWrap.className = 'flex items-center justify-between sm:justify-end gap-2.5 pl-6 sm:pl-0';
+          exRightWrap.className = 'flex items-center justify-between sm:justify-end gap-2 pl-8 sm:pl-0';
 
           const sGuideBtn = document.createElement('button');
           sGuideBtn.type = 'button';
@@ -3703,6 +3812,7 @@
           sGuideBtn.addEventListener('click', () => openExerciseGuide(ex));
 
           exRightWrap.appendChild(exRight);
+          exRightWrap.appendChild(moveBtns);
           exRightWrap.appendChild(sGuideBtn);
           row.appendChild(exLeft);
           row.appendChild(exRightWrap);
@@ -4954,7 +5064,7 @@
       try {
         const payload = {
           app: 'Holistic Fitness',
-          version: '3.8',
+          version: '3.9',
           exportedAt: new Date().toISOString(),
           data: deepClone(state)
         };
