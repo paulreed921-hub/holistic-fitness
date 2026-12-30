@@ -135,7 +135,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-              Version 3.7 • Automatic Cloud Sync
+              Version 3.8 • Cloud Sync & Schedule Check-Offs
             </span>
             <button
               id="cloud-status-btn"
@@ -1611,6 +1611,8 @@
       { id: 'pr-upright-row', name: 'Cable Upright Row', eq: 'pr1000', muscle: 'traps', role: 'pullCompound', setup: 'PR1000 • Low pulleys, elbows lead up to shoulder height' },
       { id: 'xtl-shrug', name: 'Power Rod Shoulder Shrugs', eq: 'xtl', muscle: 'traps', role: 'pullIsolation', setup: 'BowFlex XTL • Low pulleys, hand grips, 2-sec peak squeeze' },
       { id: 'xtl-upright-row', name: 'Standing Upright Row', eq: 'xtl', muscle: 'traps', role: 'pullCompound', setup: 'BowFlex XTL • Low pulleys, controlled pull to upper chest' },
+      { id: 'pr-face-pull', name: 'Face Pulls (Rear Delts / Traps)', eq: 'pr1000', muscle: 'traps', role: 'pullIsolation', setup: 'PR1000 • High/mid pulley, rope or crossed hand grips, pull toward forehead' },
+      { id: 'xtl-face-pull', name: 'Face Pulls (Rear Delts / Traps)', eq: 'xtl', muscle: 'traps', role: 'pullIsolation', setup: 'BowFlex XTL • High pulley, hand grips, pull elbows wide toward forehead' },
 
       // --- BICEPS ---
       { id: 'cal-chinup', name: 'Assisted / Towel Chin-Up Hold', intermediate: 'Band-Assisted Chin-Ups', advanced: 'Strict Chin-Ups', eq: 'calisthenics', muscle: 'biceps', role: 'pullCompound', setup: 'Bodyweight • Underhand grip' },
@@ -1663,6 +1665,8 @@
       { id: 'xtl-stand-calf', name: 'Standing Calf Raise (Power Rods)', eq: 'xtl', muscle: 'calves', role: 'legIsolation', setup: 'BowFlex XTL • Low pulleys, controlled pause' },
 
       // --- CORE ---
+      { id: 'cal-forearm-plank', name: 'Forearm Plank', intermediate: 'Forearm Plank (45–60s)', advanced: 'RKC Plank / Long-Lever Plank', eq: 'calisthenics', muscle: 'core', role: 'core', setup: 'Floor • Elbows under shoulders, braced neutral spine' },
+      { id: 'cal-side-plank', name: 'Side Plank', intermediate: 'Side Plank (30–45s/side)', advanced: 'Side Plank w/ Hip Lift', eq: 'calisthenics', muscle: 'core', role: 'core', setup: 'Floor • Hold per side, hips lifted in a straight line' },
       { id: 'cal-deadbug', name: 'Dead Bugs', intermediate: 'Forearm Plank (45s)', advanced: 'Hollow Body Hold (40s)', eq: 'calisthenics', muscle: 'core', role: 'core', setup: 'Floor • Braced neutral spine' },
       { id: 'cal-birddog', name: 'Bird-Dog Reach', intermediate: 'Side Plank (30s/side)', advanced: 'Lying / Hanging Leg Raises', eq: 'calisthenics', muscle: 'core', role: 'core', setup: 'Floor • Anti-rotation & core control' },
       { id: 'pr-crunch', name: 'Seated Resisted Abdominal Crunch', eq: 'pr1000', muscle: 'core', role: 'core', setup: 'PR1000 • High pulley, hand grips over shoulders' },
@@ -3632,23 +3636,43 @@
         top.appendChild(left);
         top.appendChild(weekBox);
 
-        // Scannable Read-Only Exercise List
+        // Interactive Check-Off Exercise List
+        if (!Array.isArray(sched.doneIndices)) sched.doneIndices = [];
+        const doneCount = sched.exercises.filter((_, idx) => sched.doneIndices.includes(idx)).length;
+
         const exList = document.createElement('div');
         exList.className = 'mt-3 divide-y divide-stone-200/70 bg-white rounded-xl border border-stone-200/80 overflow-hidden';
 
         sched.exercises.forEach((ex, i) => {
+          const isChecked = sched.doneIndices.includes(i);
           const row = document.createElement('div');
-          row.className = 'px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs';
+          row.className = `px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs transition ${isChecked ? 'bg-emerald-50/70' : ''}`;
 
           const exLeft = document.createElement('div');
           exLeft.className = 'flex items-center flex-wrap gap-1.5';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isChecked;
+          cb.setAttribute('aria-label', `Mark ${ex.name} done`);
+          cb.className = 'w-4 h-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600 shrink-0';
+          cb.addEventListener('change', () => {
+            if (!Array.isArray(sched.doneIndices)) sched.doneIndices = [];
+            if (cb.checked) {
+              if (!sched.doneIndices.includes(i)) sched.doneIndices.push(i);
+            } else {
+              sched.doneIndices = sched.doneIndices.filter((x) => x !== i);
+            }
+            saveState();
+            renderScheduleCard();
+          });
 
           const num = document.createElement('span');
           num.className = 'font-bold text-stone-400 w-5';
           num.textContent = `${i + 1}.`;
 
           const exName = document.createElement('span');
-          exName.className = 'font-semibold text-stone-900';
+          exName.className = isChecked ? 'font-semibold text-emerald-900 line-through' : 'font-semibold text-stone-900';
           exName.textContent = ex.name;
 
           const mTag = document.createElement('span');
@@ -3659,6 +3683,7 @@
           eTag.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded ${EQ_TAG_COLORS[ex.eq] || 'bg-stone-100 text-stone-700'}`;
           eTag.textContent = EQUIPMENT_SHORT[ex.eq] || ex.eq;
 
+          exLeft.appendChild(cb);
           exLeft.appendChild(num);
           exLeft.appendChild(exName);
           exLeft.appendChild(mTag);
@@ -3737,6 +3762,15 @@
         leftBtns.appendChild(editBtn);
         leftBtns.appendChild(removeBtn);
 
+        const rightBtns = document.createElement('div');
+        rightBtns.className = 'flex items-center gap-2';
+
+        const progPill = document.createElement('span');
+        progPill.className = doneCount === sched.exercises.length && sched.exercises.length > 0
+          ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300'
+          : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 border border-stone-200';
+        progPill.textContent = `${doneCount} / ${sched.exercises.length} done`;
+
         const logFromSchedBtn = document.createElement('button');
         logFromSchedBtn.type = 'button';
         logFromSchedBtn.className = 'px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition cursor-pointer';
@@ -3751,16 +3785,19 @@
             methodLabel: `${snapshot.methodLabel} • ${assignedDays.join('/')}`,
             exercises: snapshot.exercises
           });
+          sched.doneIndices = [];
           state.movementDone = true;
           const minsLogged = sessionElapsedSec >= 60 ? ` (${Math.round(sessionElapsedSec / 60)} min)` : '';
           state.movementNote = `${snapshot.name} — ${progress.label}${minsLogged}`;
           saveState();
           render();
-          showToast(`Logged "${snapshot.name}" (${progress.label})!`);
+          showToast(`Logged "${snapshot.name}" (${progress.label})! Check-offs reset for next session.`);
         });
 
+        rightBtns.appendChild(progPill);
+        rightBtns.appendChild(logFromSchedBtn);
         actions.appendChild(leftBtns);
-        actions.appendChild(logFromSchedBtn);
+        actions.appendChild(rightBtns);
 
         card.appendChild(top);
         card.appendChild(exList);
@@ -4917,7 +4954,7 @@
       try {
         const payload = {
           app: 'Holistic Fitness',
-          version: '3.7',
+          version: '3.8',
           exportedAt: new Date().toISOString(),
           data: deepClone(state)
         };
